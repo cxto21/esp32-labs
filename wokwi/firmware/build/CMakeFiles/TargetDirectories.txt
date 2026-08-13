@@ -1,0 +1,2 @@
+/workspaces/esp32-labs/wokwi/firmware/build/CMakeFiles/edit_cache.dir
+/workspaces/esp32-labs/wokwi/firmware/build/CMakeFiles/rebuild_cache.dir

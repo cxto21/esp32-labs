@@ -81,8 +81,7 @@ services:
       - "-d"
       - "TCP-LISTEN:9222,fork,reuseaddr,keepalive"
       - "TCP:127.0.0.1:9221"
-    networks:
-      - rwv-network
+    # No networks: when using network_mode: service:rwvserver, networks is not allowed
 
 networks:
   rwv-network:
