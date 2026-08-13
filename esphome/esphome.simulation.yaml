@@ -1,0 +1,162 @@
+# ESPHome Configuration - Remote WebView Client (Simulación Wokwi)
+# Licencia: MIT (RemoteWebViewClient) + Apache-2.0 (ESPHome) - Uso comercial LIBRE
+#
+# NOTA: Esta configuración está ADAPTADA para simulación en Wokwi.
+# Diferencias vs hardware real:
+#   - Display: Mock en RAM (sin ST7701S RGB real)
+#   - Touch: Mock sintético (sin GT911 I2C real)
+#   - JPEGDEC: Sin SIMD (compilado para host x86_64)
+#   - WiFi: Wokwi simulated WiFi (red "Wokwi-GUEST")
+#
+# Para hardware real: usa esphome.hardware.yaml
+
+esphome:
+  name: esp32-s3-rwv-sim
+  friendly_name: "ESP32-S3 Remote WebView (Sim)"
+  platformio_options:
+    board_build.flash_mode: dio
+    board_build.partitions: partitions.csv
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      COMPILER_OPTIMIZATION_SIZE: "y"
+      CONFIG_ESP32S3_DEFAULT_CPU_FREQ_240: "y"
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
+      CONFIG_SPIRAM_FETCH_INSTRUCTIONS: "y"
+      CONFIG_SPIRAM_RODATA: "y"
+    components:
+      - name: "espressif/esp_websocket_client"
+        ref: "1.5.0"
+      - name: "bitbank2/jpegdec"
+        source: https://github.com/strange-v/jpegdec-esphome
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+# External component: RemoteWebViewClient
+external_components:
+  - source: github://strange-v/RemoteWebViewClient@main
+    refresh: 0s
+    components: [ remote_webview ]
+
+# Logger via USB CDC/JTAG (Wokwi)
+logger:
+  hardware_uart: USB_CDC
+  level: DEBUG
+
+# API para Home Assistant (opcional en sim)
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+# OTA
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# WiFi - Wokwi simulated network
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  manual_ip:
+    static_ip: 192.168.4.100
+    gateway: 192.168.4.1
+    subnet: 255.255.255.0
+
+captive_portal:
+
+# Display MOCK - En simulación usamos un display "virtual" que escribe a buffer RAM
+# El componente remote_webview tiene su propio framebuffer interno
+# Aquí definimos un display dummy para satisfacer ESPHome
+display:
+  - platform: template
+    id: mock_display
+    lambda: |-
+      // No-op: el framebuffer real está en remote_webview component
+      // Este display dummy evita errores de validación ESPHome
+    update_interval: never
+
+# Touch MOCK - Generador de eventos sintéticos
+# En hardware real: platform: gt911 (I2C)
+touchscreen:
+  - platform: template
+    id: mock_touch
+    # Los eventos touch se inyectan vía remote_webview component internamente
+
+# Backlight PWM (simulado)
+output:
+  - platform: template
+    id: backlight_pwm
+    write_action:
+      - lambda: |-
+          ESP_LOGD("backlight", "Brightness: %f%%", id(backlight_pwm).get_level() * 100);
+
+light:
+  - platform: monochromatic
+    output: backlight_pwm
+    name: "Display Backlight"
+    id: back_light
+    restore_mode: ALWAYS_ON
+
+# Remote WebView Client Component
+remote_webview:
+  id: rwv
+  server: !secret rwv_server
+  url: !secret rwv_url
+  display_id: mock_display
+  touchscreen_id: mock_touch
+  tile_size: 32
+  full_frame_tile_count: 1
+  max_bytes_per_msg: 61440
+  jpeg_quality: 85
+  every_nth_frame: 1
+  min_frame_interval: 80
+  big_endian: true
+  on_frame_update:
+    - logger.log: "Frame update received!"
+  current_url_sensor:
+    name: "RWV Current URL"
+
+# Text sensor para cambiar URL dinámicamente
+text:
+  - platform: template
+    id: rwv_url
+    name: "RWV URL"
+    optimistic: true
+    restore_value: false
+    mode: TEXT
+    min_length: 1
+    set_action:
+      - lambda: |-
+          if (!id(rwv).open_url(std::string(x.c_str()))) {
+            id(rwv).set_url(std::string(x.c_str()));
+            ESP_LOGI("remote_webview", "URL queued (not connected): %s", x.c_str());
+          }
+
+# Sensores de diagnóstico
+sensor:
+  - platform: uptime
+    name: "Uptime"
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    update_interval: 30s
+  - platform: template
+    name: "Free Heap"
+    lambda: return heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024.0;
+    unit_of_measurement: "KB"
+    update_interval: 10s
+  - platform: template
+    name: "Free PSRAM"
+    lambda: return heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024.0;
+    unit_of_measurement: "KB"
+    update_interval: 10s
+
+# Para self-test: url: "self-test"
+# Configurar en HA: text.rwv_url → "self-test"

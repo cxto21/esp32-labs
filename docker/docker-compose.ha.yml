@@ -1,0 +1,54 @@
+# Home Assistant + RemoteWebViewServer - Docker Compose (Opcional)
+# Licencia: MIT (Home Assistant, RemoteWebViewServer) + Apache-2.0 (Docker/Compose)
+# Uso comercial: LIBRE
+#
+# Uso: docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d
+#
+# Incluye:
+#   - homeassistant: Home Assistant Core (latest stable)
+#   - rwvserver: RemoteWebViewServer (del docker-compose.yml base)
+#   - debug-proxy: CDP proxy
+#
+# Notas:
+#   - HA usa network_mode: host para descubrimiento mDNS/UPnP
+#   - RWV Server accede a HA via http://host.docker.internal:8123
+#   - Configuración HA en ./ha-config (persistente)
+
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: home-assistant
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./ha-config:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+    environment:
+      - TZ=America/Argentina/Buenos_Aires
+    privileged: true
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8123/api/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  rwvserver:
+    extends:
+      file: docker-compose.yml
+      service: rwvserver
+    environment:
+      DEFAULT_URL: "http://host.docker.internal:8123/dashboard-mobile/0"
+    depends_on:
+      homeassistant:
+        condition: service_healthy
+
+  debug-proxy:
+    extends:
+      file: docker-compose.yml
+      service: debug-proxy
+
+networks:
+  rwv-network:
+    external: false

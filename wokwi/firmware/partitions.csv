@@ -1,0 +1,23 @@
+# Partition Table para ESP32-S3 16MB Flash + 8MB PSRAM
+# Licencia: Apache-2.0 (ESP-IDF partition table format)
+# Uso comercial: LIBRE
+#
+# Uso: idf.py partition-table
+# Offset 0x0: bootloader (4KB align)
+# Offset 0x8000: partition table (4KB)
+# Offset 0x10000: nvs (256KB)
+# Offset 0x50000: phy_init (4KB)
+# Offset 0x60000: factory app (4MB)
+# Offset 0x460000: ota_0 (4MB)
+# Offset 0x860000: ota_1 (4MB)
+# Offset 0xC60000: coredump (1MB)
+# Offset 0xD60000: storage (remaining ~2.8MB)
+
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     0x9000,  0x40000,
+phy_init, data, phy,     0xf000,  0x1000,
+factory,  app,  factory, 0x10000, 0x400000,
+ota_0,    app,  ota_0,   0x410000, 0x400000,
+ota_1,    app,  ota_1,   0x810000, 0x400000,
+coredump, data, coredump,0xC10000, 0x100000,
+storage,  data, spiffs,  0xD10000, 0x2F0000,

@@ -1,0 +1,58 @@
+# Wokwi Simulator Configuration
+# Licencia: MIT (este archivo) - Wokwi es propietario (free tier personal/educational)
+# Para uso comercial de Wokwi: requiere licencia Wokwi Pro
+#
+# Uso:
+#   wokwi-cli --elf firmware/build/esp32s3_rwv.elf --diagram-file diagram.json
+#   o desde VS Code: F1 → "Wokwi: Start Simulator"
+
+[wokwi]
+version = 1
+firmware = "firmware/build/esp32s3_rwv.bin"
+elf = "firmware/build/esp32s3_rwv.elf"
+gdbServerPort = 3333
+
+# Configuración de simulación
+# cpuFrequency: "auto" = ~8 MHz cap (default), "max" = sin límite, "240" = 240 MHz
+cpuFrequency = "auto"
+
+# Tiempo de screenshot para CI (ms)
+screenshotTime = 5000
+
+# Partes de screenshot para CI
+screenshotPart = "esp"
+
+# ─── WiFi Simulation ───
+# Wokwi simula WiFi con red virtual "Wokwi-GUEST" (open)
+# Para conectar a servidor en host: usar host.docker.internal o IP real
+# Ver: https://docs.wokwi.com/guides/esp32-wifi
+
+# ─── GDB Debugging ───
+# VS Code launch.json example:
+# {
+#   "version": "0.2.0",
+#   "configurations": [
+#     {
+#       "name": "Wokwi GDB",
+#       "type": "cppdbg",
+#       "request": "launch",
+#       "program": "${workspaceFolder}/wokwi/firmware/build/esp32s3_rwv.elf",
+#       "cwd": "${workspaceFolder}/wokwi/firmware",
+#       "MIMode": "gdb",
+#       "miDebuggerPath": "xtensa-esp32s3-elf-gdb",
+#       "miDebuggerServerAddress": "localhost:3333",
+#       "setupCommands": [
+#         { "text": "target remote localhost:3333" },
+#         { "text": "monitor reset halt" }
+#       ]
+#     }
+#   ]
+# }
+
+# ─── Logic Analyzer ───
+# Captura señales digitales: UART, I2C, SPI, GPIO
+# Ver: https://docs.wokwi.com/guides/logic-analyzer
+
+# ─── Custom Chips (opcional) ───
+# Para simular display ST7701S o touch GT911 se requeriría custom chip
+# Ver: https://docs.wokwi.com/guides/custom-chips
