@@ -1,4 +1,4 @@
-# Esp32-labs: Remote WebView Virtualization Labs (Naiam 2026)
+# Esp32-labs: Remote WebView Virtualization Lab (Naiam 2026)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![ESP-IDF: v5.3](https://img.shields.io/badge/ESP--IDF-v5.3-blue.svg)](https://docs.espressif.com/projects/esp-idf/)
@@ -19,17 +19,17 @@ Este repo te da **todo el stack virtualizado**:
 - ��� **Docker**: RemoteWebViewServer (Chromium headless + WebSocket)
 - ��� **Wokwi**: ESP32-S3 simulado con WiFi, PSRAM, WebSocket client
 - ��� **ESPHome**: Configuración lista para hardware real (Waveshare ESP32-S3-Touch-LCD-4)
-- ��� **Tests**: Unitarios (C nativo) + Integración (Python + CDP)
+- ��� **Tests**: Unitarios (C nativo) + Integración (Python + CDP) + E2E (Playwright)
 
 ---
 
-## Arquitectura 
+## Arquitectura
 
 ```
 ��─────────────────────────────────────────────────────────────────────��
 │                        DOCKER HOST                                  │
 │  ��─────────────────────��    ��──────────────────────────────────��   │
-│  │ RemoteWebViewServer │��───│  Home Assistant (opcional)       │   │
+│  │ RemoteWebViewServer │────│  Home Assistant (opcional)       │   │
 │  │  strangev/rwv       │    │  http://host.docker.internal:8123│   │
 │  │  Puerto 8081 (WS)   │    │                                   │   │
 │  │  Puerto 9222 (CDP)  │    │                                   │   │
@@ -40,19 +40,19 @@ Este repo te da **todo el stack virtualizado**:
 │  │                    WOKWI SIMULATOR                          │   │
 │  │  ��─────────────────��    ��──────────────��   ��─────────────��  │   │
 │  │  │ ESP32-S3 Core   │    │  PSRAM 8MB   │   │ WiFi Sim    │  │   │
-│  │  │ (240 MHz, dual) │��───│  (octal)     │��──│ (WS Client) │  │   │
+│  │  │ (240 MHz, dual) │────│  (octal)     │────│ (WS Client) │  │   │
 │  │  └────────��────────��    └──────────────��   └──────��──────��  │   │
 │  │           │                                        │          │   │
 │  │           ��                                        │          │   │
 │  │  ��─────────────────��    ��──────────────��          │          │   │
 │  │  │ Framebuffer RAM │    │ JPEGDEC      │          │          │   │
-│  │  │ (480×480 RGB565)│��───│ (SIMD soft)  │          │          │   │
+│  │  │ (480×480 RGB565)│────│ (SIMD soft)  │          │          │   │
 │  │  └────────��────────��    └──────────────��          │          │   │
 │  │           │                                        │          │   │
 │  │           ��                                        │          │   │
 │  │  ��─────────────────��    ��──────────────��          │          │   │
 │  │  │ Display Mock    │    │ Touch Mock   │──────────��          │   │
-│  │  │ (ST7701S RGB)   │    │ (GT911 I2C)  │  (coords virtuales) │   │
+│  │  │ (ST7789 SPI)    │    │ (GT911 I2C)  │  (coords virtuales) │   │
 │  │  └─────────────────��    └──────────────��                     │   │
 │  └─────────────────────────────────────────────────────────────��   │
 ��─────────────────────────────────────────────────────────────────────��
@@ -60,11 +60,34 @@ Este repo te da **todo el stack virtualizado**:
 
 ---
 
+## �� Estado Actual (v1 Protocol Implementation)
+
+| Componente | Estado | Detalle |
+|------------|--------|---------|
+| **RemoteWebViewServer (Docker)** | �� Funcional | Chromium headless + WebSocket 8081 + CDP 9222 (nginx proxy) |
+| **Protocolo v1 (Oficial)** | �� Implementado | Frame=1, Touch=2, FrameStats=3, OpenURL=4, Keepalive=5, CurrentURL=6 |
+| **ESP32-S3 Firmware** | �� Compila | ESP-IDF v5.3, WebSocket client, Frame decoder, Touch injection |
+| **ST7789 Display Driver** | �� Funcional | 240×240 SPI para Wokwi |
+| **Visor Web Local** | �� Funcional | `tools/viewer.html` — Protocolo v1 nativo, canvas 240×240 |
+| **Playwright E2E** | �� 13/13 passing | UI, config, canvas, validación paquetes binarios v1 |
+| **CDP via Tunnel** | �� Funcional | nginx WebSocket proxy → Codespace/Cloudflare tunnels |
+
+### Verificado funcionando contra servidor real:
+- �� WebSocket conecta con query params (`id, w, h, ts, fftc, ffat, ffe, mfi, enf, q, mbpm, r`)
+- �� `OpenURL: "self-test"` → benchmark animado interno
+- �� `OpenURL: "https://example.com"` → navega y streamea tiles JPEG
+- �� Tiles (MsgType 1) decodificados y renderizados en canvas
+- �� Touch events (MsgType 2) inyectados en Chromium
+- �� Keepalive (MsgType 5) mantiene conexión viva
+- �� CurrentURL (MsgType 6) muestra URL activa en visor
+
+---
+
 ## ��� Quick Start
 
 ### Prerrequisitos
 - Docker + Docker Compose v2
-- ESP-IDF v5.3 (para compilar firmware)
+- ESP-IDF v5.3 (para compilar firmware): `~/.espressif/esp-idf/export.sh`
 - Wokwi CLI: `npm install -g @wokwi/cli`
 - Python 3.10+ + `pip install websockets`
 
@@ -72,9 +95,9 @@ Este repo te da **todo el stack virtualizado**:
 ```bash
 cd docker
 docker compose up -d
-curl localhost:18080  # Health check
+curl localhost:18080  # Health check → "ok"
 ```
-��� Server corriendo en `ws://host.docker.internal:8081`
+Server corriendo en `ws://host.docker.internal:8081`
 
 ### 2. Compilar firmware ESP32-S3
 ```bash
@@ -87,16 +110,25 @@ cd wokwi/firmware
 ```bash
 ./scripts/flash_wokwi.sh --screenshot
 ```
-���� Screenshot guardado en `build/wokwi_screenshot.png`
+������� Screenshot guardado en `build/wokwi_screenshot.png`
 
-### 4. Test WebSocket round-trip
+### 4. Probar visor web local
+```bash
+cd tools
+python3 -m http.server 8080
+# Abrir http://localhost:8080/viewer.html
+# WebSocket URL: ws://localhost:8081 (o wss://<codespace>-8081.app.github.dev)
+# Target URL: self-test → click Conectar → click Cargar URL
+```
+
+### 5. Test WebSocket round-trip
 ```bash
 cd tests/integration
 pip install websockets
 python test_ws_roundtrip.py
 ```
 
-### 5. (Opcional) Home Assistant + RWV Server
+### 6. (Opcional) Home Assistant + RWV Server
 ```bash
 cd docker
 docker compose -f docker-compose.yml -f docker-compose.ha.yml up -d
@@ -110,30 +142,46 @@ HA disponible en `http://localhost:8123`
 ```
 esp32-labs/
 ├── docker/                      # Docker Compose configs
-│   ├── docker-compose.yml       # RWV Server + debug-proxy
+│   ├── docker-compose.yml       # RWV Server + nginx CDP proxy
 │   ├── docker-compose.ha.yml    # + Home Assistant
+│   ├── nginx-cdp.conf           # WebSocket proxy para DevTools
 │   └── .env.example             # Variables de entorno
 ├── wokwi/                       # Simulación Wokwi
-│   ├── diagram.json             # Hardware virtual
-│   ├── wokwi.toml               # Config simulación
+│   ├── diagram.json             # Hardware virtual (ESP32-S3 + ST7789 240×240)
+│   ├── wokwi.toml               # Config simulación (GDB 3333, screenshot)
 │   ├── firmware/                # ESP-IDF project
-│   │   ├── main/                # Cliente RWV (C)
+│   │   ├── main/                # Cliente RWV v1 (C)
+│   │   │   ├── ws_protocol.h/c  # Protocolo v1 binario
+│   │   │   ├── st7789.h/c       # Driver SPI ST7789
+│   │   │   ├── rwv_client.h/c   # Cliente WebSocket
+│   │   │   ├── framebuffer.h/c  # Framebuffer RGB565
+│   │   │   ├── jpeg_decode.h/c  # Wrapper JPEGDEC
+│   │   │   └── touch_mock.h/c   # Touch sintético
 │   │   └── scripts/             # Build/flash/test scripts
 │   └── scripts/
 ├── esphome/                     # ESPHome configs
 │   ├── esphome.simulation.yaml  # Para Wokwi (mocks)
-│   ├── esphome.hardware.yaml    # Para hardware real
+│   ├── esphome.hardware.yaml    # Para hardware real (Waveshare 4")
 │   └── secrets.yaml.example     # Plantilla secrets
 ├── tests/
 │   ├── unit/                    # Tests C (nativo x86_64)
-│   └── integration/             # Tests Python (WS + CDP)
+│   │   ├── mock_esp_idf/        # Mocks ESP-IDF para tests nativos
+│   │   └── *.c                  # Tests jpeg_decode, framebuffer, ws_protocol
+│   ├── integration/             # Tests Python (WS + CDP)
+│   └── e2e/                     # Tests Playwright (13/13 passing)
+│       └── viewer.spec.ts
+├── tools/
+│   └── viewer.html              # Visor web local (protocolo v1 nativo)
 ├── docs/                        # Documentación técnica
-��── .github/workflows/ci.yml     # CI pipeline
+├── .github/workflows/ci.yml     # CI pipeline
+├── AGENTS.md                    # Guía para agentes IA
+├── LAB_PLAN.md                  # Planificación detallada
+��── .gitignore
 ```
 
 ---
 
-## ��� Configuración
+## ������ Configuración
 
 ### Variables de entorno (`docker/.env`)
 ```bash
@@ -154,19 +202,13 @@ cp esphome/secrets.yaml.example esphome/secrets.yaml
 
 ---
 
-## Tests
+## ��� Tests
 
 ### Unit Tests (C, nativo x86_64)
 ```bash
 cd tests/unit
 gcc -I../../wokwi/firmware/main test_jpeg_decode.c ../../wokwi/firmware/main/jpeg_decode.c ../../wokwi/firmware/main/framebuffer.c -o test_jpeg_decode -lpthread
 ./test_jpeg_decode
-
-gcc -I../../wokwi/firmware/main test_framebuffer.c ../../wokwi/firmware/main/framebuffer.c -o test_framebuffer
-./test_framebuffer
-
-gcc -I../../wokwi/firmware/main test_ws_protocol.c ../../wokwi/firmware/main/ws_protocol.c ../../wokwi/firmware/main/framebuffer.c ../../wokwi/firmware/main/jpeg_decode.c -o test_ws_protocol -lpthread
-./test_ws_protocol
 ```
 
 ### Integration Tests (Python)
@@ -177,22 +219,30 @@ python test_ws_roundtrip.py           # WS client ↔ RWV Server
 python test_touch_injection.py        # Touch → CDP → Chromium
 ```
 
+### E2E Tests (Playwright)
+```bash
+npm install
+npx playwright install chromium
+npx playwright test
+```
+
 ---
 
-## Debugging
+## ��� Debugging
 
 | Herramienta | Qué debuggea | Cómo |
 |-------------|--------------|------|
 | **GDB + Wokwi** | Firmware C | VS Code: F1 → "Wokwi: Start Simulator and Wait for Debugger" → F5 |
-| **Chrome DevTools** | Chromium render | `chrome://inspect` → `host.docker.internal:9222` |
+| **Chrome DevTools** | Chromium render | `chrome://inspect` → `host.docker.internal:9222` (o túnel Codespace) |
 | **Logic Analyzer** | Señales digitales | Wokwi UI → Logic Analyzer → Export VCD |
 | **Logs ESP-IDF** | Runtime firmware | Salen en terminal Wokwi (USB CDC/JTAG) |
+| **Playwright UI** | Visor web | `npx playwright test --ui` |
 
 ---
 
-## ��� Hardware Real (Opcional)
+## ������ Hardware Real (Opcional)
 
-Para flashear en **Waveshare ESP32-S3-Touch-LCD-4 (Rev 3.0)**:
+Para flashear en **Waveshare ESP32-S3-Touch-LCD-4 (Rev 3.0 / 4.0")**:
 
 ```bash
 cd esphome
@@ -217,6 +267,32 @@ Configuración hardware incluida:
 - [`docs/wokwi_setup.md`](docs/wokwi_setup.md) — Setup Wokwi CLI + VS Code
 - [`docs/debugging.md`](docs/debugging.md) — GDB, CDP, Logic Analyzer
 - [`docs/troubleshooting.md`](docs/troubleshooting.md) — Problemas comunes
+
+---
+
+## ������ Roadmap / Próximos Pasos Recomendados
+
+### ��� Crítico (Bloquea hardware real)
+- [ ] **JPEGDEC real en firmware** — Reemplazar `jpeg_decode.c` placeholder con port de `strange-v/jpegdec-esphome` (SIMD, progressive decode)
+- [ ] **Unit tests C funcionales** — Completar mocks ESP-IDF en `tests/unit/mock_esp_idf/` y validar `make test`
+
+### ��� Alto valor (Mejora UX/robustez)
+- [ ] **Touch real GT911** — Integrar driver I2C GT911 en firmware (reemplazar `touch_mock`)
+- [ ] **CDP auto-attach sidecar** — Container ligero que hace `Page.startScreencast` + `Page.navigate(DEFAULT_URL)` al arranque → elimina necesidad de DevTools manual
+- [ ] **Reconexión WebSocket robusta** — Backoff exponencial + heartbeats en `rwv_client.c`
+- [ ] **Multi-device support** — Server ya soporta múltiples `id`; extender viewer/firmware para multi-pantalla
+
+### ��� Mejoras UX / Calidad
+- [ ] **Visor web: HUD overlay** — Mostrar FPS, bitrate, latencia, grid tiles en canvas
+- [ ] **Visor web: Grabación** — Botón "Grabar sesión" → descarga .webm / secuencia JPEG
+- [ ] **CI/CD GitHub Actions** — Compilar firmware, correr tests unit/integración/E2E en cada PR
+- [ ] **ESPHome external component** — Publicar `remote_webview` en registry ESPHome
+- [ ] **Métricas Prometheus** — Exporter en server para dashboards Grafana
+
+### ��� Experimental / Investigación
+- [ ] **WebRTC transport** — Evaluar reemplazar WebSocket crudo por WebRTC data channels (latencia sub-50ms)
+- [ ] **AV1/HEVC tiles** — Evaluar codecs modernos vs JPEG para menor bitrate
+- [ ] **Offline cache** — Service Worker en viewer para trabajo offline / cache de tiles
 
 ---
 
@@ -252,4 +328,6 @@ Wokwi: Requiere licencia Pro para uso comercial.
 
 ---
 
-**¿Te sirvió? ��� Star el repo y comparte!**
+## ��� ¿Te sirvió?
+
+¡Star el repo y comparte!

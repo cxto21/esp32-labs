@@ -1,0 +1,235 @@
+# CI Pipeline - ESP32-S3 Remote WebView Lab
+# Licencia: MIT - Uso comercial LIBRE
+#
+# Ejecuta en GitHub Actions:
+#  1. Build firmware ESP-IDF (esp32s3)
+#  2. Unit tests (compilados nativo x86_64)
+#  3. Wokwi simulation + screenshot
+#  4. Docker compose validation
+
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  IDF_VERSION: v5.3
+  WOKWI_CLI_VERSION: latest
+
+jobs:
+  # ─── Build Firmware ───
+  build-firmware:
+    name: Build ESP-IDF Firmware
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup ESP-IDF
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: ${{ env.IDF_VERSION }}
+          install_tools: true
+
+      - name: Build firmware
+        working-directory: ./wokwi/firmware
+        run: |
+          idf.py set-target esp32s3
+          idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults" build
+
+      - name: Generate merged bin for Wokwi
+        working-directory: ./wokwi/firmware
+        run: |
+          idf.py merge_bin -o build/esp32s3_rwv_merged.bin
+
+      - name: Upload firmware artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: |
+            wokwi/firmware/build/esp32s3_rwv_client.elf
+            wokwi/firmware/build/esp32s3_rwv_merged.bin
+            wokwi/firmware/build/esp32s3_rwv_client.map
+          retention-days: 7
+
+  # ─── Unit Tests (Native x86_64) ───
+  unit-tests:
+    name: Unit Tests (Native)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc make libc6-dev
+
+      - name: Build & Run JPEG decode tests
+        working-directory: ./tests/unit
+        run: |
+          gcc -I../../wokwi/firmware/main \
+              -I../../wokwi/firmware/components/jpegdec/include \
+              test_jpeg_decode.c \
+              ../../wokwi/firmware/main/jpeg_decode.c \
+              ../../wokwi/firmware/main/framebuffer.c \
+              -o test_jpeg_decode -lpthread
+          ./test_jpeg_decode
+
+      - name: Build & Run Framebuffer tests
+        working-directory: ./tests/unit
+        run: |
+          gcc -I../../wokwi/firmware/main \
+              test_framebuffer.c \
+              ../../wokwi/firmware/main/framebuffer.c \
+              -o test_framebuffer
+          ./test_framebuffer
+
+      - name: Build & Run WS Protocol tests
+        working-directory: ./tests/unit
+        run: |
+          gcc -I../../wokwi/firmware/main \
+              test_ws_protocol.c \
+              ../../wokwi/firmware/main/ws_protocol.c \
+              ../../wokwi/firmware/main/framebuffer.c \
+              ../../wokwi/firmware/main/jpeg_decode.c \
+              -o test_ws_protocol -lpthread
+          ./test_ws_protocol
+
+  # ─── Wokwi Simulation ───
+  wokwi-simulation:
+    name: Wokwi Simulation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: build-firmware
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware
+          path: wokwi/firmware/build
+
+      - name: Install Wokwi CLI
+        run: |
+          npm install -g @wokwi/cli@${{ env.WOKWI_CLI_VERSION }}
+
+      - name: Run Wokwi simulation (screenshot)
+        working-directory: ./wokwi
+        run: |
+          wokwi-cli \
+            --elf firmware/build/esp32s3_rwv_client.elf \
+            --diagram-file diagram.json \
+            --screenshot-part esp \
+            --screenshot-time 10000 \
+            --screenshot-file screenshot.png \
+            --timeout 30000
+
+      - name: Upload screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: wokwi-screenshot
+          path: wokwi/screenshot.png
+          retention-days: 7
+
+      - name: Verify screenshot exists
+        run: |
+          ls -la wokwi/screenshot.png
+          file wokwi/screenshot.png
+
+  # ─── Docker Compose Validation ───
+  docker-validation:
+    name: Docker Compose Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml syntax
+        run: |
+          docker compose -f docker/docker-compose.yml config --quiet
+          echo "docker-compose.yml válido"
+
+      - name: Validate docker-compose.ha.yml syntax
+        run: |
+          docker compose -f docker/docker-compose.yml -f docker/docker-compose.ha.yml config --quiet
+          echo "docker-compose.ha.yml válido"
+
+      - name: Check .env.example exists
+        run: |
+          test -f docker/.env.example && echo ".env.example existe"
+
+  # ─── ESPHome Config Validation ───
+  esphome-validation:
+    name: ESPHome Config Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ESPHome
+        run: |
+          pip install esphome==2024.12.0
+
+      - name: Validate simulation config
+        working-directory: ./esphome
+        run: |
+          # Crear secrets dummy para validación
+          cp secrets.yaml.example secrets.yaml
+          sed -i 's/TU_SSID/test/' secrets.yaml
+          sed -i 's/TU_PASSWORD/test/' secrets.yaml
+          sed -i 's/TU_CLAVE_BASE64_32_BYTES/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=/' secrets.yaml
+          sed -i 's/TU_PASSWORD_OTA/test/' secrets.yaml
+          sed -i 's/host.docker.internal:8081/127.0.0.1:8081/' secrets.yaml
+          sed -i 's/host.docker.internal:8123/127.0.0.1:8123/' secrets.yaml
+
+          esphome config esphome.simulation.yaml > /dev/null
+          echo "esphome.simulation.yaml válido"
+
+      - name: Validate hardware config
+        working-directory: ./esphome
+        run: |
+          esphome config esphome.hardware.yaml > /dev/null
+          echo "esphome.hardware.yaml válido"
+
+  # ─── Summary ───
+  summary:
+    name: CI Summary
+    runs-on: ubuntu-latest
+    needs: [build-firmware, unit-tests, wokwi-simulation, docker-validation, esphome-validation]
+    if: always()
+    steps:
+      - name: Check all jobs passed
+        run: |
+          echo "Build Firmware: ${{ needs.build-firmware.result }}"
+          echo "Unit Tests: ${{ needs.unit-tests.result }}"
+          echo "Wokwi Sim: ${{ needs.wokwi-simulation.result }}"
+          echo "Docker: ${{ needs.docker-validation.result }}"
+          echo "ESPHome: ${{ needs.esphome-validation.result }}"
+
+      - name: Fail if any job failed
+        if: |
+          needs.build-firmware.result != 'success' ||
+          needs.unit-tests.result != 'success' ||
+          needs.wokwi-simulation.result != 'success' ||
+          needs.docker-validation.result != 'success' ||
+          needs.esphome-validation.result != 'success'
+        run: |
+          echo "��� Uno o más jobs fallaron"
+          exit 1
+
+      - name: All checks passed
+        run: |
+          echo "��� Todos los checks CI pasaron"
