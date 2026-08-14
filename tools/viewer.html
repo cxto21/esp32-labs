@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32-S3 Remote WebView — Lab Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        :root {
+            --bg-primary: #0f172a;
+            --bg-card: rgba(30, 41, 59, 0.7);
+            --border-color: rgba(148, 163, 184, 0.15);
+            --accent-cyan: #06b6d4;
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-amber: #f59e0b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: radial-gradient(circle at 50% 0%, #1e293b 0%, #0f172a 100%);
+            min-height: 100vh;
+            color: var(--text-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px 16px;
+        }
+        .container {
+            max-width: 900px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        header {
+            text-align: center;
+        }
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #38bdf8, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -0.5px;
+        }
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-top: 4px;
+        }
+        .badge {
+            display: inline-block;
+            background: rgba(6, 182, 212, 0.15);
+            color: var(--accent-cyan);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+            border-radius: 9999px;
+            padding: 2px 10px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-top: 6px;
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 20px;
+            backdrop-filter: blur(12px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+        }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        @media (max-width: 640px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-secondary);
+        }
+        input, select {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px 14px;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            outline: none;
+            transition: all 0.2s;
+        }
+        input:focus, select:focus {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.2);
+        }
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #0284c7, #0369a1);
+            color: white;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background: linear-gradient(135deg, #0369a1, #075985);
+            transform: translateY(-1px);
+        }
+        .btn-success {
+            background: linear-gradient(135deg, #059669, #047857);
+            color: white;
+        }
+        .btn-success:hover:not(:disabled) {
+            background: linear-gradient(135deg, #047857, #065f46);
+            transform: translateY(-1px);
+        }
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--accent-red);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+        .btn-danger:hover:not(:disabled) {
+            background: rgba(239, 68, 68, 0.25);
+        }
+        .btn-secondary {
+            background: rgba(148, 163, 184, 0.1);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+        .btn-secondary:hover:not(:disabled) {
+            background: rgba(148, 163, 184, 0.2);
+            color: var(--text-primary);
+        }
+        .quick-links {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 4px;
+        }
+        .quick-link-btn {
+            padding: 4px 10px;
+            font-size: 0.75rem;
+            border-radius: 6px;
+            background: rgba(148, 163, 184, 0.1);
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+        .quick-link-btn:hover {
+            color: var(--accent-cyan);
+            border-color: var(--accent-cyan);
+        }
+
+        /* Display Canvas Area */
+        .viewport-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+        }
+        .display-frame {
+            position: relative;
+            background: #000;
+            border: 3px solid #334155;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.6), 0 0 30px rgba(6, 182, 212, 0.1);
+            user-select: none;
+            touch-action: none;
+        }
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            cursor: crosshair;
+        }
+        .tile-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .controls-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            padding: 6px 14px;
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 9999px;
+            border: 1px solid var(--border-color);
+        }
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #64748b;
+        }
+        .status-dot.connected {
+            background: var(--accent-green);
+            box-shadow: 0 0 10px var(--accent-green);
+            animation: pulse 2s infinite;
+        }
+        .status-dot.connecting {
+            background: var(--accent-amber);
+            box-shadow: 0 0 10px var(--accent-amber);
+        }
+        .status-dot.error {
+            background: var(--accent-red);
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.1); }
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 12px;
+        }
+        .stat-box {
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--accent-cyan);
+            font-variant-numeric: tabular-nums;
+        }
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-top: 2px;
+        }
+
+        /* Log Panel */
+        .log-panel {
+            height: 140px;
+            overflow-y: auto;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 10px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.75rem;
+            line-height: 1.5;
+        }
+        .log-entry {
+            display: flex;
+            gap: 8px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.05);
+            padding: 2px 0;
+        }
+        .log-time { color: #64748b; }
+        .log-info { color: #38bdf8; }
+        .log-frame { color: #a78bfa; }
+        .log-url { color: #34d399; }
+        .log-warn { color: #fbbf24; }
+        .log-error { color: #f87171; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>ESP32-S3 Remote WebView</h1>
+            <p class="subtitle">Laboratorio de Virtualización de Hardware y Streaming de Pantalla</p>
+            <span class="badge">Protocolo v1 Nativo (strange-v/RemoteWebViewServer)</span>
+        </header>
+
+        <!-- Configuración de Conexión y Navegación -->
+        <div class="card">
+            <div class="grid-2">
+                <div class="form-group">
+                    <label for="wsUrl">WebSocket Endpoint</label>
+                    <input type="text" id="wsUrl" value="ws://localhost:8081" placeholder="ws://host:port">
+                </div>
+                <div class="form-group">
+                    <label for="deviceId">Device Identifier</label>
+                    <input type="text" id="deviceId" value="esp32-sim-240" placeholder="device-id">
+                </div>
+                <div class="form-group">
+                    <label for="displaySize">Display Hardware Mock</label>
+                    <select id="displaySize">
+                        <option value="240" selected>240 × 240 px (ST7789 SPI — Wokwi Sim)</option>
+                        <option value="480">480 × 480 px (ST7701S RGB — Waveshare Real)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="targetUrl">URL Objetivo (Página a Renderizar)</label>
+                    <input type="text" id="targetUrl" value="self-test" placeholder="http://... o self-test">
+                    <div class="quick-links">
+                        <button type="button" class="quick-link-btn" onclick="setTargetUrl('self-test')">⚡ Self-Test</button>
+                        <button type="button" class="quick-link-btn" onclick="setTargetUrl('https://example.com')">🌐 example.com</button>
+                        <button type="button" class="quick-link-btn" onclick="setTargetUrl('http://host.docker.internal:8123')">🏠 Home Assistant</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="btn-row">
+                <button class="btn-primary" id="btnConnect" onclick="connect()">🔌 Conectar</button>
+                <button class="btn-danger" id="btnDisconnect" onclick="disconnect()" disabled>🛑 Desconectar</button>
+                <button class="btn-success" id="btnNavigate" onclick="navigateToTarget()" disabled>🚀 Cargar URL</button>
+                <button class="btn-secondary" id="btnClear" onclick="clearDisplay()">🧹 Limpiar</button>
+                <button class="btn-secondary" id="btnGrid" onclick="toggleGrid()">📐 Toggle Grid</button>
+            </div>
+        </div>
+
+        <!-- Display Virtual y Visor de Pantalla -->
+        <div class="card viewport-section">
+            <div class="controls-bar">
+                <div class="status-pill">
+                    <div class="status-dot" id="statusDot"></div>
+                    <span id="statusText">Desconectado</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <label style="margin:0;">Zoom:</label>
+                    <select id="zoomSelect" onchange="setZoom(this.value)" style="padding: 4px 8px; font-size: 0.8rem;">
+                        <option value="1" selected>100%</option>
+                        <option value="1.5">150%</option>
+                        <option value="2">200%</option>
+                        <option value="3">300%</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="display-frame" id="displayFrame">
+                <canvas id="displayCanvas" width="240" height="240"></canvas>
+                <canvas id="gridCanvas" class="tile-overlay" width="240" height="240"></canvas>
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary);">
+                👆 <em>Haz clic o arrastra sobre la pantalla para inyectar eventos táctiles interactivos directos a Chromium.</em>
+            </div>
+        </div>
+
+        <!-- Estadísticas en Tiempo Real -->
+        <div class="card">
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-value" id="statFps">0.0</div>
+                    <div class="stat-label">FPS Real</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="statFrames">0</div>
+                    <div class="stat-label">Frames Recibidos</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="statTiles">0</div>
+                    <div class="stat-label">Tiles Decodificados</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="statBytes">0 KB</div>
+                    <div class="stat-label">Ancho de Banda</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="statLastFrame">0 KB</div>
+                    <div class="stat-label">Último Frame</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Panel de Logs de Protocolo -->
+        <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <label style="margin:0;">Log de Protocolo v1</label>
+                <button class="quick-link-btn" onclick="document.getElementById('logPanel').innerHTML=''">Limpiar Logs</button>
+            </div>
+            <div class="log-panel" id="logPanel"></div>
+        </div>
+    </div>
+
+    <script>
+        // ─── Protocolo v1 (RemoteWebViewServer Oficial) ───
+        const PROTOCOL_VERSION = 1;
+        const MsgType = {
+            Unknown: 0,
+            Frame: 1,
+            Touch: 2,
+            FrameStats: 3,
+            OpenURL: 4,
+            Keepalive: 5,
+            CurrentURL: 6
+        };
+        const TouchKind = {
+            Unknown: 0,
+            Down: 1,
+            Move: 2,
+            Up: 3,
+            Tap: 4
+        };
+
+        // ─── Estado de la Aplicación ───
+        let ws = null;
+        let canvas = null;
+        let ctx = null;
+        let gridCanvas = null;
+        let gridCtx = null;
+        let showGrid = false;
+        let keepAliveTimer = null;
+
+        // Métricas
+        let stats = {
+            frames: 0,
+            tiles: 0,
+            totalBytes: 0,
+            frameTimes: []
+        };
+
+        // ─── Inicialización ───
+        document.addEventListener('DOMContentLoaded', () => {
+            canvas = document.getElementById('displayCanvas');
+            ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+
+            gridCanvas = document.getElementById('gridCanvas');
+            gridCtx = gridCanvas.getContext('2d');
+
+            clearDisplay();
+            setupTouchHandlers();
+            autoDetectWebSocketUrl();
+
+            document.getElementById('displaySize').addEventListener('change', (e) => {
+                const sz = parseInt(e.target.value);
+                resizeCanvas(sz, sz);
+            });
+
+            log('info', 'Laboratorio listo. Protocolo v1 inicializado.');
+        });
+
+        function autoDetectWebSocketUrl() {
+            const host = window.location.hostname;
+            const wsInput = document.getElementById('wsUrl');
+            if (host.includes('app.github.dev')) {
+                // Codespace port forwarding: replace port with 8081
+                const wsHost = host.replace(/-\d+\./, '-8081.');
+                wsInput.value = `wss://${wsHost}`;
+            } else if (host === 'localhost' || host === '127.0.0.1') {
+                wsInput.value = 'ws://localhost:8081';
+            }
+        }
+
+        function resizeCanvas(w, h) {
+            canvas.width = w;
+            canvas.height = h;
+            gridCanvas.width = w;
+            gridCanvas.height = h;
+            clearDisplay();
+            log('info', `Canvas redimensionado a ${w}x${h} px`);
+        }
+
+        function setTargetUrl(url) {
+            document.getElementById('targetUrl').value = url;
+        }
+
+        function clearDisplay() {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            // Draw dummy circuit grid
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < canvas.width; i += 32) {
+                ctx.beginPath();
+                ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height);
+                ctx.moveTo(0, i); ctx.lineTo(canvas.width, i);
+                ctx.stroke();
+            }
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = '12px ui-monospace, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('DISPOSITIVO LISTO', canvas.width / 2, canvas.height / 2);
+            ctx.fillStyle = '#64748b';
+            ctx.fillText('Sin señal de video', canvas.width / 2, canvas.height / 2 + 18);
+        }
+
+        function toggleGrid() {
+            showGrid = !showGrid;
+            if (!showGrid) {
+                gridCtx.clearRect(0, 0, gridCanvas.width, gridCanvas.height);
+            }
+        }
+
+        function setZoom(scale) {
+            const frame = document.getElementById('displayFrame');
+            frame.style.transform = `scale(${scale})`;
+            frame.style.transformOrigin = 'top center';
+        }
+
+        // ─── Conexión WebSocket con Parámetros Query Nativos ───
+        function connect() {
+            const rawWsUrl = document.getElementById('wsUrl').value.trim();
+            const deviceId = document.getElementById('deviceId').value.trim() || 'esp32-sim';
+            const size = parseInt(document.getElementById('displaySize').value);
+            const targetUrl = document.getElementById('targetUrl').value.trim() || 'self-test';
+
+            if (!rawWsUrl) {
+                log('error', 'URL de WebSocket vacía');
+                return;
+            }
+
+            // Construir URL con parámetros de configuración para el servidor
+            // Parámetros reconocidos por makeConfigFromParams (strange-v/RemoteWebViewServer):
+            // id, w, h, ts (tileSize), fftc (fullFrameTileCount), ffat, ffe, mfi, enf, q, mbpm
+            let urlObj;
+            try {
+                urlObj = new URL(rawWsUrl);
+            } catch (e) {
+                log('error', `URL inválida: ${rawWsUrl}`);
+                return;
+            }
+
+            urlObj.searchParams.set('id', deviceId);
+            urlObj.searchParams.set('w', size.toString());
+            urlObj.searchParams.set('h', size.toString());
+            urlObj.searchParams.set('ts', '32');
+            urlObj.searchParams.set('fftc', '1');
+            urlObj.searchParams.set('ffat', '0.5');
+            urlObj.searchParams.set('ffe', '50');
+            urlObj.searchParams.set('mfi', '80');
+            urlObj.searchParams.set('enf', '1');
+            urlObj.searchParams.set('q', '85');
+            urlObj.searchParams.set('mbpm', '61440');
+
+            const fullUrl = urlObj.toString();
+            setStatus('connecting', 'Conectando...');
+            log('info', `Iniciando conexión a ${urlObj.host} (id=${deviceId}, ${size}x${size})...`);
+
+            document.getElementById('btnConnect').disabled = true;
+
+            try {
+                ws = new WebSocket(fullUrl);
+                ws.binaryType = 'arraybuffer';
+
+                ws.onopen = () => {
+                    setStatus('connected', 'Conectado');
+                    log('info', '✅ WebSocket establecido exitosamente');
+                    document.getElementById('btnConnect').disabled = true;
+                    document.getElementById('btnDisconnect').disabled = false;
+                    document.getElementById('btnNavigate').disabled = false;
+
+                    // Iniciar temporizador de keepalive (cada 5 segundos)
+                    if (keepAliveTimer) clearInterval(keepAliveTimer);
+                    keepAliveTimer = setInterval(sendKeepalive, 5000);
+
+                    // Enviar OpenURL inmediatamente
+                    setTimeout(() => {
+                        sendOpenURL(targetUrl);
+                    }, 200);
+                };
+
+                ws.onmessage = (event) => {
+                    if (event.data instanceof ArrayBuffer) {
+                        handleBinaryPacket(event.data);
+                    }
+                };
+
+                ws.onclose = (e) => {
+                    setStatus('error', 'Desconectado');
+                    log('warn', `Conexión cerrada (code=${e.code}, reason=${e.reason || 'normal'})`);
+                    cleanupConnection();
+                };
+
+                ws.onerror = (e) => {
+                    setStatus('error', 'Error');
+                    log('error', 'Error en conexión WebSocket');
+                    cleanupConnection();
+                };
+
+            } catch (err) {
+                setStatus('error', 'Error');
+                log('error', `Excepción: ${err.message}`);
+                cleanupConnection();
+            }
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close(1000, 'Desconexión por usuario');
+            }
+            cleanupConnection();
+        }
+
+        function cleanupConnection() {
+            if (keepAliveTimer) {
+                clearInterval(keepAliveTimer);
+                keepAliveTimer = null;
+            }
+            document.getElementById('btnConnect').disabled = false;
+            document.getElementById('btnDisconnect').disabled = true;
+            document.getElementById('btnNavigate').disabled = true;
+        }
+
+        function setStatus(type, text) {
+            const dot = document.getElementById('statusDot');
+            const txt = document.getElementById('statusText');
+            dot.className = 'status-dot ' + type;
+            txt.textContent = text;
+        }
+
+        // ─── Emisores de Protocolo v1 (Client -> Server) ───
+
+        // MsgType.OpenURL (4): [type u8=4][ver u8=1][flags u16LE=0][len u32LE][url utf8...]
+        function sendOpenURL(urlStr) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+
+            const encoder = new TextEncoder();
+            const urlBytes = encoder.encode(urlStr);
+            const buf = new ArrayBuffer(8 + urlBytes.length);
+            const view = new DataView(buf);
+            const bytes = new Uint8Array(buf);
+
+            bytes[0] = MsgType.OpenURL;
+            bytes[1] = PROTOCOL_VERSION;
+            view.setUint16(2, 0, true); // flags
+            view.setUint32(4, urlBytes.length, true); // len
+            bytes.set(urlBytes, 8);
+
+            ws.send(buf);
+            log('url', `🚀 OpenURL enviado: "${urlStr}"`);
+        }
+
+        function navigateToTarget() {
+            const url = document.getElementById('targetUrl').value.trim();
+            if (url) sendOpenURL(url);
+        }
+
+        // MsgType.Keepalive (5): [type u8=5][ver u8=1]
+        function sendKeepalive() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            const buf = new Uint8Array([MsgType.Keepalive, PROTOCOL_VERSION]);
+            ws.send(buf.buffer);
+        }
+
+        // MsgType.Touch (2): [type u8=2][ver u8=1][kind u8][pointer_id u8=0][x u16LE][y u16LE]
+        function sendTouch(kind, x, y) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            const buf = new ArrayBuffer(8);
+            const bytes = new Uint8Array(buf);
+            const view = new DataView(buf);
+
+            bytes[0] = MsgType.Touch;
+            bytes[1] = PROTOCOL_VERSION;
+            bytes[2] = kind;
+            bytes[3] = 0; // pointerId
+            view.setUint16(4, Math.max(0, Math.min(canvas.width, x)), true);
+            view.setUint16(6, Math.max(0, Math.min(canvas.height, y)), true);
+
+            ws.send(buf);
+        }
+
+        // MsgType.FrameStats (3): Echo render latency back to server
+        function sendFrameStats(renderTimeMs) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) return;
+            const buf = new ArrayBuffer(10);
+            const bytes = new Uint8Array(buf);
+            const view = new DataView(buf);
+
+            bytes[0] = MsgType.FrameStats;
+            bytes[1] = PROTOCOL_VERSION;
+            view.setUint32(2, renderTimeMs, true);
+            view.setUint32(6, 0, true);
+
+            ws.send(buf);
+        }
+
+        // ─── Receptor y Decodificador de Protocolo v1 (Server -> Client) ───
+        function handleBinaryPacket(buffer) {
+            const bytes = new Uint8Array(buffer);
+            if (bytes.length < 2) return;
+
+            const msgType = bytes[0];
+            const version = bytes[1];
+
+            stats.totalBytes += buffer.byteLength;
+            updateByteStats(buffer.byteLength);
+
+            if (msgType === MsgType.Frame) {
+                // Frame Packet:
+                // [type u8=1][ver u8=1][frameId u32LE][enc u8][tileCount u16LE][flags u16LE]
+                // tiles: [x u16LE][y u16LE][w u16LE][h u16LE][dataLen u32LE][data...]
+                if (bytes.length < 11) return;
+
+                const view = new DataView(buffer);
+                const frameId = view.getUint32(2, true);
+                const enc = view.getUint8(6);
+                const tileCount = view.getUint16(7, true);
+                const flags = view.getUint16(9, true);
+
+                stats.frames++;
+                stats.tiles += tileCount;
+                updateFps();
+
+                let offset = 11;
+                const startTime = performance.now();
+
+                for (let i = 0; i < tileCount; i++) {
+                    if (offset + 12 > bytes.length) break;
+
+                    const x = view.getUint16(offset, true);
+                    const y = view.getUint16(offset + 2, true);
+                    const w = view.getUint16(offset + 4, true);
+                    const h = view.getUint16(offset + 6, true);
+                    const dataLen = view.getUint32(offset + 8, true);
+                    offset += 12;
+
+                    if (offset + dataLen > bytes.length) break;
+                    const tileData = bytes.subarray(offset, offset + dataLen);
+                    offset += dataLen;
+
+                    // Decodificar y pintar tile JPEG
+                    renderJpegTile(x, y, w, h, tileData);
+
+                    if (showGrid) {
+                        drawGridTile(x, y, w, h);
+                    }
+                }
+
+                const renderDuration = Math.round(performance.now() - startTime);
+                if (stats.frames % 10 === 0) {
+                    log('frame', `Frame #${frameId}: ${tileCount} tiles, ${buffer.byteLength} B`);
+                }
+
+            } else if (msgType === MsgType.CurrentURL) {
+                // CurrentURL: [type=6][ver=1][len u32LE][url utf8...]
+                if (bytes.length < 6) return;
+                const view = new DataView(buffer);
+                const len = view.getUint32(2, true);
+                const urlBytes = bytes.subarray(6, 6 + len);
+                const currentUrl = new TextDecoder().decode(urlBytes);
+                log('url', `📍 URL activa en Chromium: ${currentUrl}`);
+
+            } else if (msgType === MsgType.FrameStats) {
+                // Servidor solicita medición de self-test
+                sendFrameStats(25); // Reportar 25ms de render virtual
+                log('info', '⏱️ Medición de rendimiento de self-test completada');
+            }
+        }
+
+        // ─── Renderizado JPEG en Canvas ───
+        function renderJpegTile(x, y, w, h, data) {
+            const blob = new Blob([data], { type: 'image/jpeg' });
+            createImageBitmap(blob).then(bmp => {
+                ctx.drawImage(bmp, x, y, w, h);
+                bmp.close();
+            }).catch(() => {
+                // Fallback para navegadores antiguos
+                const img = new Image();
+                const url = URL.createObjectURL(blob);
+                img.onload = () => {
+                    ctx.drawImage(img, x, y, w, h);
+                    URL.revokeObjectURL(url);
+                };
+                img.src = url;
+            });
+        }
+
+        function drawGridTile(x, y, w, h) {
+            gridCtx.strokeStyle = 'rgba(6, 182, 212, 0.7)';
+            gridCtx.lineWidth = 1;
+            gridCtx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+            gridCtx.fillStyle = 'rgba(6, 182, 212, 0.2)';
+            gridCtx.fillRect(x + 1, y + 1, w - 2, h - 2);
+        }
+
+        // ─── Control Táctil e Interactivo ───
+        function setupTouchHandlers() {
+            const getCoords = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                const x = Math.round((clientX - rect.left) * (canvas.width / rect.width));
+                const y = Math.round((clientY - rect.top) * (canvas.height / rect.height));
+                return { x, y };
+            };
+
+            let isPointerDown = false;
+
+            canvas.addEventListener('mousedown', (e) => {
+                isPointerDown = true;
+                const { x, y } = getCoords(e);
+                sendTouch(TouchKind.Down, x, y);
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (isPointerDown) {
+                    const { x, y } = getCoords(e);
+                    sendTouch(TouchKind.Move, x, y);
+                }
+            });
+
+            const onPointerUp = (e) => {
+                if (isPointerDown) {
+                    isPointerDown = false;
+                    const { x, y } = getCoords(e);
+                    sendTouch(TouchKind.Up, x, y);
+                }
+            };
+
+            canvas.addEventListener('mouseup', onPointerUp);
+            canvas.addEventListener('mouseleave', onPointerUp);
+
+            // Touch mobile
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const { x, y } = getCoords(e);
+                sendTouch(TouchKind.Down, x, y);
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                const { x, y } = getCoords(e);
+                sendTouch(TouchKind.Move, x, y);
+            }, { passive: false });
+
+            canvas.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                const { x, y } = getCoords(e);
+                sendTouch(TouchKind.Up, x, y);
+            }, { passive: false });
+        }
+
+        // ─── Estadísticas y Telemetría ───
+        function updateFps() {
+            const now = performance.now();
+            stats.frameTimes.push(now);
+            while (stats.frameTimes.length > 0 && stats.frameTimes[0] < now - 1000) {
+                stats.frameTimes.shift();
+            }
+            const fps = stats.frameTimes.length;
+            document.getElementById('statFps').textContent = fps.toFixed(1);
+            document.getElementById('statFrames').textContent = stats.frames;
+            document.getElementById('statTiles').textContent = stats.tiles;
+        }
+
+        function updateByteStats(lastBytes) {
+            document.getElementById('statLastFrame').textContent = (lastBytes / 1024).toFixed(1) + ' KB';
+            if (stats.totalBytes < 1024 * 1024) {
+                document.getElementById('statBytes').textContent = (stats.totalBytes / 1024).toFixed(1) + ' KB';
+            } else {
+                document.getElementById('statBytes').textContent = (stats.totalBytes / (1024 * 1024)).toFixed(2) + ' MB';
+            }
+        }
+
+        function log(type, msg) {
+            const panel = document.getElementById('logPanel');
+            const time = new Date().toLocaleTimeString();
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            div.innerHTML = `<span class="log-time">[${time}]</span> <span class="log-${type}">[${type.toUpperCase()}]</span> <span>${escapeHtml(msg)}</span>`;
+            panel.appendChild(div);
+            panel.scrollTop = panel.scrollHeight;
+            while (panel.children.length > 100) {
+                panel.removeChild(panel.firstChild);
+            }
+        }
+
+        function escapeHtml(text) {
+            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+    </script>
+</body>
+</html>

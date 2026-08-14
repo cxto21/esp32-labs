@@ -2,19 +2,17 @@
 # Licencia: Apache-2.0 (ESP-IDF) + MIT (código propio)
 # Uso comercial: LIBRE
 
+# The following lines of boilerplate have to be in your project's
+# CMakeLists in this exact order for cmake to work correctly
 cmake_minimum_required(VERSION 3.16)
 
-# Proyecto
-set(PROJECT_NAME "esp32s3_rwv_client")
-project(${PROJECT_NAME} VERSION 1.0.0)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 
-# Requerir ESP-IDF
 set(EXTRA_COMPONENT_DIRS
     ${CMAKE_SOURCE_DIR}/components
 )
 
-# Incluir ESP-IDF build system
-include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(esp32s3_rwv_client VERSION 1.0.0)
 
 # Configuración para Wokwi: generar .bin y .elf unificados
 # Wokwi recomienda single .bin con bootloader + partition table + app

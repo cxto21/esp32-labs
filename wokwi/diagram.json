@@ -6,13 +6,28 @@
     {
       "type": "board-esp32-s3-devkitc-1",
       "id": "esp32s3",
-      "top": 100,
-      "left": 100,
+      "top": 60,
+      "left": 60,
       "attrs": {
         "flashSize": "16",
         "psramSize": "8",
         "psramType": "octal",
         "serialInterface": "USB_SERIAL_JTAG"
+      }
+    },
+    {
+      "type": "wokwi-st7789",
+      "id": "display",
+      "top": 60,
+      "left": 380,
+      "attrs": {
+        "width": 240,
+        "height": 240,
+        "offsetX": 0,
+        "offsetY": 0,
+        "rotate": 0,
+        "invertColors": false,
+        "bgr": false
       }
     }
   ],
@@ -26,6 +41,49 @@
       "from": "esp32s3:USB_D-",
       "to": "$serialMonitor:USB_D-",
       "color": "green"
+    },
+    // ST7789 SPI Display connections
+    // SPI2 (VSPI) pins on ESP32-S3 DevKitC-1
+    {
+      "from": "esp32s3:GPIO12",
+      "to": "display:SCLK",
+      "color": "orange"
+    },
+    {
+      "from": "esp32s3:GPIO11",
+      "to": "display:MOSI",
+      "color": "blue"
+    },
+    {
+      "from": "esp32s3:GPIO10",
+      "to": "display:CS",
+      "color": "yellow"
+    },
+    {
+      "from": "esp32s3:GPIO9",
+      "to": "display:DC",
+      "color": "green"
+    },
+    {
+      "from": "esp32s3:GPIO8",
+      "to": "display:RST",
+      "color": "red"
+    },
+    {
+      "from": "esp32s3:GPIO13",
+      "to": "display:BLK",
+      "color": "purple"
+    },
+    // Power
+    {
+      "from": "esp32s3:3V3",
+      "to": "display:VCC",
+      "color": "red"
+    },
+    {
+      "from": "esp32s3:GND.1",
+      "to": "display:GND",
+      "color": "black"
     }
   ],
   "dependencies": {}

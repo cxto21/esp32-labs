@@ -10,9 +10,9 @@ idf_component_register(
         "framebuffer.c"
         "touch_mock.c"
         "ws_protocol.c"
+        "st7789.c"
     INCLUDE_DIRS
         "."
-        "components/jpegdec/include"
     REQUIRES
         esp_wifi
         esp_event

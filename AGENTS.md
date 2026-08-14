@@ -1,11 +1,11 @@
-# AGENTS.md - Guía para Agentes IA en esp32-labs
+# AGENTS.md - Guía para Agentes IA en el labss
 
 > **Licencia del proyecto**: MIT / Apache-2.0 — Uso comercial LIBRE
-> **Stack**: ESP32-S3 (ESP-IDF), Docker, Wokwi, ESPHome, Python, C
+> **Stack**: ESP32-S3 (ESP-IDF), Docker, Wokwi, ESPHome, Python, C, C++
 
 ---
 
-## 1. Propósito del Repositorio
+## 1. Propósito del Repositorio!
 
 Laboratorio de virtualización **Remote WebView** para ESP32-S3:
 - **Servidor**: Docker (RemoteWebViewServer - headless Chromium + WebSocket)

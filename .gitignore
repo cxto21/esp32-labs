@@ -1,0 +1,32 @@
+# Build outputs
+wokwi/firmware/build/
+wokwi/firmware/managed_components/
+
+# Node.js
+node_modules/
+package-lock.json
+playwright-report/
+test-results/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+docker/pw-data/
+
+# Logs
+*.log
+tools/server.log
+
+# Cloudflared
+cloudflared.deb
+
+# Temporary files
+.atl/

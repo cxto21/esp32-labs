@@ -1,4 +1,4 @@
-# Planificación del Laboratorio: Remote WebView en ESP32-S3 Virtualizado
+# Planificación del Laboratorio: Remote WebView en ESP32-S3 Virtualizado.
 
 ## Objetivo
 Validar la arquitectura **Remote WebView** (servidor headless Chromium + cliente ESP32-S3) sin hardware físico, usando simulación híbrida: Docker para el servidor + Wokwi para el cliente ESP32-S3.

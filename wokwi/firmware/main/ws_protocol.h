@@ -78,17 +78,13 @@ typedef struct __attribute__((packed)) {
 } ws_full_frame_header_t;
 
 // Touch event
-typedef enum {
-    TOUCH_TYPE_DOWN = 0,
-    TOUCH_TYPE_MOVE = 1,
-    TOUCH_TYPE_UP   = 2,
-} touch_type_t;
+#include "touch_mock.h"
 
 typedef struct __attribute__((packed)) {
     ws_common_header_t hdr;
     uint16_t x;
     uint16_t y;
-    uint8_t type;  // touch_type_t
+    touch_type_t type;
     uint8_t pressure;
     uint32_t timestamp_ms;
 } ws_touch_frame_t;

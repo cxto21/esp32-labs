@@ -1,0 +1,28 @@
+{
+  "name": "esp32-labs",
+  "version": "1.0.0",
+  "description": "[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![ESP-IDF: v5.3](https://img.shields.io/badge/ESP--IDF-v5.3-blue.svg)](https://docs.espressif.com/projects/esp-idf/) [![Docker](https://img.shields.io/badge/Docker-ready-blue.svg)](https://docker.com) [![Wokwi](https://img.shields.io/badge/Wokwi-simulated-orange.svg)](https://wokwi.com) [![ESPHome](https://img.shields.io/badge/ESPHome-compatible-green.svg)](https://esphome.io)",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cxto21/esp32-labs.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/cxto21/esp32-labs/issues"
+  },
+  "homepage": "https://github.com/cxto21/esp32-labs#readme",
+  "devDependencies": {
+    "@playwright/test": "^1.62.1"
+  }
+}

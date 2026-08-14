@@ -31,6 +31,8 @@
 #include "touch_mock.h"
 #include "ws_protocol.h"
 #include "jpeg_decode.h"
+#include "st7789.h"
+#include "driver/spi_common.h"
 
 static const char *TAG = "rwv_main";
 
@@ -40,6 +42,16 @@ static const char *TAG = "rwv_main";
 #define RWV_SERVER_URI      "ws://host.docker.internal:8081"
 #define DEVICE_ID           "esp32-sim-" CONFIG_IDF_TARGET
 #define TOUCH_TASK_INTERVAL_MS  2000  // Touch sintético cada 2s
+
+// Display config para Wokwi ST7789 (240x240)
+#define DISPLAY_WIDTH       240
+#define DISPLAY_HEIGHT      240
+#define DISPLAY_SPI_HOST    SPI2_HOST
+#define DISPLAY_PIN_CS      10
+#define DISPLAY_PIN_DC      9
+#define DISPLAY_PIN_RST     8
+#define DISPLAY_PIN_BLK     13
+#define DISPLAY_SPI_FREQ    20000000  // 20 MHz
 
 // ─── Event Groups ───
 #define WIFI_CONNECTED_BIT  BIT0
@@ -54,6 +66,7 @@ static void wifi_init_sta(void);
 static void websocket_init(void);
 static void touch_task(void *arg);
 static void stats_task(void *arg);
+static void display_task(void *arg);
 static void on_ws_data(uint8_t *data, size_t len);
 static void on_ws_connected(void);
 static void on_ws_disconnected(void);
@@ -180,10 +193,27 @@ static void touch_task(void *arg) {
         if (bits & WS_CONNECTED_BIT) {
             // Generar evento touch sintético
             touch_event_t evt = touch_mock_generate_event();
-            ws_protocol_send_touch(&evt);
+            ws_protocol_send_touch(evt.x, evt.y, evt.type, evt.pressure);
             ESP_LOGD(TAG, "Touch sintético: x=%d y=%d type=%d", evt.x, evt.y, evt.type);
         }
         vTaskDelay(pdMS_TO_TICKS(TOUCH_TASK_INTERVAL_MS));
+    }
+}
+
+// ─── Display Flush Task (Envía framebuffer a ST7789) ───
+static void display_task(void *arg) {
+    ESP_LOGI(TAG, "Display task iniciado (flush cada ~50ms = ~20 FPS)");
+
+    while (1) {
+        EventBits_t bits = xEventGroupWaitBits(s_event_group, WS_CONNECTED_BIT,
+                                                pdFALSE, pdTRUE, pdMS_TO_TICKS(50));
+        // Flush framebuffer to display even without WS connection (shows test pattern)
+        esp_err_t err = st7789_flush();
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Display flush error: %s", esp_err_to_name(err));
+        }
+        // Rate limit to ~20 FPS
+        vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
 
@@ -192,9 +222,9 @@ static void stats_task(void *arg) {
     while (1) {
         vTaskDelay(pdMS_TO_TICKS(10000));
         ESP_LOGI(TAG, "=== Stats ===");
-        ESP_LOGI(TAG, "  Free heap: %" PRIu32 " bytes", esp_get_free_heap_size());
-        ESP_LOGI(TAG, "  Min free heap: %" PRIu32 " bytes", esp_get_minimum_free_heap_size());
-        ESP_LOGI(TAG, "  PSRAM free: %" PRIu32 " bytes", heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+        ESP_LOGI(TAG, "  Free heap: %lu bytes", (unsigned long)esp_get_free_heap_size());
+        ESP_LOGI(TAG, "  Min free heap: %lu bytes", (unsigned long)esp_get_minimum_free_heap_size());
+        ESP_LOGI(TAG, "  PSRAM free: %lu bytes", (unsigned long)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
         framebuffer_print_stats(&g_framebuffer);
         rwv_client_print_stats();
     }
@@ -210,16 +240,35 @@ void app_main(void) {
     // Inicializar NVS
     esp_err_t ret = nvs_flash_init();
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_eraser());
+        ESP_ERROR_CHECK(nvs_flash_erase());
         ret = nvs_flash_init();
     }
     ESP_ERROR_CHECK(ret);
 
-    // Inicializar framebuffer (en PSRAM si disponible)
-    framebuffer_init(&g_framebuffer, 480, 480);
+    // Inicializar framebuffer (en PSRAM si disponible) - 240x240 para ST7789
+    framebuffer_init(&g_framebuffer, DISPLAY_WIDTH, DISPLAY_HEIGHT);
 
     // Inicializar JPEG decoder
     jpeg_decode_init();
+
+    // Inicializar display ST7789
+    st7789_config_t disp_cfg = {
+        .spi_host = DISPLAY_SPI_HOST,
+        .pin_cs = DISPLAY_PIN_CS,
+        .pin_dc = DISPLAY_PIN_DC,
+        .pin_rst = DISPLAY_PIN_RST,
+        .pin_blk = DISPLAY_PIN_BLK,
+        .width = DISPLAY_WIDTH,
+        .height = DISPLAY_HEIGHT,
+        .offset_x = 0,
+        .offset_y = 0,
+        .bgr = false,
+        .invert = false,
+        .spi_freq = DISPLAY_SPI_FREQ,
+        .fb = &g_framebuffer,
+    };
+    ESP_ERROR_CHECK(st7789_init(&disp_cfg));
+    ESP_LOGI(TAG, "Display ST7789 inicializado: %dx%d", DISPLAY_WIDTH, DISPLAY_HEIGHT);
 
     // Iniciar WiFi
     wifi_init_sta();
@@ -231,6 +280,7 @@ void app_main(void) {
     websocket_init();
 
     // Crear tasks
+    xTaskCreate(display_task, "display", 4096, NULL, 4, NULL);
     xTaskCreate(touch_task, "touch_mock", 4096, NULL, 5, NULL);
     xTaskCreate(stats_task, "stats", 4096, NULL, 3, NULL);
 

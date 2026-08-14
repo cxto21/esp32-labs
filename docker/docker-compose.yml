@@ -48,19 +48,19 @@ services:
       BROWSER_LOCALE: "en-US"
 
       # Opcional: URL por defecto (sobrescribible por cliente)
-      # DEFAULT_URL: "http://host.docker.internal:8123/dashboard-mobile/0"
+      DEFAULT_URL: "self-test"
 
     ports:
       - "8081:8081"   # WebSocket stream
-      - "9222:9222"   # CDP externo (via debug-proxy)
+      - "9221:9221"   # CDP directo (Chromium expone aquí)
+      - "9222:9222"   # CDP via debug-proxy (legacy, puede fallar en túneles)
     expose:
       - "18080"       # Health endpoint (interno)
-      - "9221"        # CDP interno
     volumes:
       - ./pw-data:/pw-data
     shm_size: 1gb
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:18080 || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:18080 || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -69,18 +69,15 @@ services:
       - rwv-network
 
   debug-proxy:
-    image: alpine/socat
+    image: nginx:alpine
     container_name: remote-webview-debug-proxy
     restart: unless-stopped
     network_mode: "service:rwvserver"
     depends_on:
       rwvserver:
         condition: service_healthy
-    command:
-      - "-d"
-      - "-d"
-      - "TCP-LISTEN:9222,fork,reuseaddr,keepalive"
-      - "TCP:127.0.0.1:9221"
+    volumes:
+      - ./nginx-cdp.conf:/etc/nginx/nginx.conf:ro
     # No networks: when using network_mode: service:rwvserver, networks is not allowed
 
 networks:

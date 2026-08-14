@@ -1,4 +1,4 @@
-# Esp32-labs: Remote WebView Virtualization Lab (Naiam 2026)
+# Esp32-labs: Remote WebView Virtualization Labs (Naiam 2026)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![ESP-IDF: v5.3](https://img.shields.io/badge/ESP--IDF-v5.3-blue.svg)](https://docs.espressif.com/projects/esp-idf/)
@@ -23,7 +23,7 @@ Este repo te da **todo el stack virtualizado**:
 
 ---
 
-## ������ Arquitectura
+## Arquitectura 
 
 ```
 ��─────────────────────────────────────────────────────────────────────��
@@ -154,7 +154,7 @@ cp esphome/secrets.yaml.example esphome/secrets.yaml
 
 ---
 
-## ��� Tests
+## Tests
 
 ### Unit Tests (C, nativo x86_64)
 ```bash
@@ -179,7 +179,7 @@ python test_touch_injection.py        # Touch → CDP → Chromium
 
 ---
 
-## ��� Debugging
+## Debugging
 
 | Herramienta | Qué debuggea | Cómo |
 |-------------|--------------|------|

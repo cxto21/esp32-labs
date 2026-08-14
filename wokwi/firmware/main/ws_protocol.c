@@ -7,6 +7,7 @@
 #include "rwv_client.h"
 #include "esp_log.h"
 #include "esp_websocket_client.h"
+#include "esp_timer.h"
 #include "string.h"
 #include "stdlib.h"
 #include "cJSON.h"
@@ -216,7 +217,7 @@ esp_err_t ws_protocol_send_touch(uint16_t x, uint16_t y, touch_type_t type, uint
 }
 
 // Wrapper para touch_event_t de touch_mock
-esp_err_t ws_protocol_send_touch(const touch_event_t *evt) {
+esp_err_t ws_protocol_send_touch_event(const touch_event_t *evt) {
     return ws_protocol_send_touch(evt->x, evt->y, evt->type, evt->pressure);
 }
 
