@@ -1,4 +1,4 @@
-# Esp32-labs: Remote WebView Virtualization Lab (Naiam 2026)
+# Esp32-labs: Remote WebView Virtualization Labz (Naiam 2026).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![ESP-IDF: v5.3](https://img.shields.io/badge/ESP--IDF-v5.3-blue.svg)](https://docs.espressif.com/projects/esp-idf/)
@@ -91,41 +91,50 @@ Este repo te da **todo el stack virtualizado**:
 - Wokwi CLI: `npm install -g @wokwi/cli`
 - Python 3.10+ + `pip install websockets`
 
-### 1. Levantar RemoteWebViewServer
+### 1. Levantar RemoteWebViewServer 
 ```bash
 cd docker
 docker compose up -d
-curl localhost:18080  # Health check → "ok"
+# Health check (interno del container):
+docker exec remote-webview-server wget -qO- http://127.0.0.1:18080
+# Debería responder: ok
 ```
-Server corriendo en `ws://host.docker.internal:8081`
+Server corriendo en `ws://localhost:8081` (puerto 8081 mapeado en host)
 
 ### 2. Compilar firmware ESP32-S3
 ```bash
 cd wokwi/firmware
 . $HOME/esp/esp-idf/export.sh  # Cargar ESP-IDF
+idf.py build
+# O usa el script helper:
 ./scripts/build_firmware.sh
 ```
 
-### 3. Simular en Wokwi
+### 3. Simular en Wokwi (requiere WOKWI_CLI_TOKEN)
 ```bash
+export WOKWI_CLI_TOKEN=tu_token  # Obtén en https://wokwi.com/cli
 ./scripts/flash_wokwi.sh --screenshot
 ```
-������� Screenshot guardado en `build/wokwi_screenshot.png`
+📸 Screenshot guardado en `build/wokwi_screenshot.png`
+
+> **Nota:** Wokwi CLI gratuito requiere token para simulación headless. 
+> Alternativa: Usa la UI web en https://wokwi.com/projects/new/esp32 y sube el `.bin` merged.
 
 ### 4. Probar visor web local
 ```bash
 cd tools
 python3 -m http.server 8080
 # Abrir http://localhost:8080/viewer.html
-# WebSocket URL: ws://localhost:8081 (o wss://<codespace>-8081.app.github.dev)
+# WebSocket URL: ws://localhost:8081 (auto-detectado)
 # Target URL: self-test → click Conectar → click Cargar URL
 ```
 
-### 5. Test WebSocket round-trip
+### 5. Test WebSocket round-trip (protocolo v1 oficial)
 ```bash
 cd tests/integration
 pip install websockets
 python test_ws_roundtrip.py
+# Conecta con query params v1, envía OpenURL self-test, recibe frames animados
 ```
 
 ### 6. (Opcional) Home Assistant + RWV Server
