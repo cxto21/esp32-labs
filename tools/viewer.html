@@ -481,9 +481,12 @@
             const host = window.location.hostname;
             const wsInput = document.getElementById('wsUrl');
             if (host.includes('app.github.dev')) {
-                // Codespace port forwarding: replace port with 8081
+                // Codespace port forwarding: replace port with 8081 (may not work with query params)
                 const wsHost = host.replace(/-\d+\./, '-8081.');
                 wsInput.value = `wss://${wsHost}`;
+            } else if (host.includes('trycloudflare.com')) {
+                // Viewer via Cloudflare tunnel → use Cloudflare WS tunnel for 8081
+                wsInput.value = 'wss://examine-governments-differently-sail.trycloudflare.com';
             } else if (host === 'localhost' || host === '127.0.0.1') {
                 wsInput.value = 'ws://localhost:8081';
             }

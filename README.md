@@ -1,4 +1,4 @@
-# Esp32-labs: Remote WebView Virtualization Labz (Naiam 2026).
+# Esp32-labs: Remote WebView Virtualization Labz .(Naiam 2026).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![ESP-IDF: v5.3](https://img.shields.io/badge/ESP--IDF-v5.3-blue.svg)](https://docs.espressif.com/projects/esp-idf/)
